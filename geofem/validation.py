@@ -39,20 +39,38 @@ def run_project(project_path, out_path=None, log=print):
 
 
 def compare(ours: dict, ref: dict, tol=0.10):
-    """Relative differences per quantity; returns list of (name, ours, ref, rel_diff, ok)."""
+    """Relative differences per quantity; returns list of (name, ours, ref, rel_diff, ok).
+
+    Every reference value gets a row. One that cannot be compared (missing result, or load outside
+    the computed curve) has ours = rel_diff = NaN and ok = False.
+    """
+    nan = float("nan")
     rows = []
     for key in ("footing_settlement_mm", "max_settlement_mm", "SF"):
-        if ref.get(key) is not None and ours.get(key) is not None:
+        if ref.get(key) is None:
+            continue
+        if ours.get(key) is None:
+            rows.append((key, nan, ref[key], nan, False))
+        else:
             d = abs(ours[key] - ref[key]) / max(abs(ref[key]), 1e-12)
             rows.append((key, ours[key], ref[key], d, d <= tol))
-    if ref.get("curve") and ours.get("curve"):
-        c = np.array(ours["curve"], float)
+    if ref.get("curve"):
+        c = np.array(ours.get("curve") or [[nan, nan]], float)
+        eps = 1e-6 * abs(c[-1, 0])   # rounding at the ends of the curve
         for q, s_ref in ref["curve"]:
-            if c[0, 0] <= q <= c[-1, 0]:
+            name = f"penurunan @ q={q:g} kPa"
+            if c[0, 0] - eps <= q <= c[-1, 0] + eps:
                 s = float(np.interp(q, c[:, 0], c[:, 1]))
                 d = abs(s - s_ref) / max(abs(s_ref), 1e-12)
-                rows.append((f"penurunan @ q={q:g} kPa", s, s_ref, d, d <= tol))
+                rows.append((name, s, s_ref, d, d <= tol))
+            else:
+                rows.append((name, nan, s_ref, nan, False))
     return rows
+
+
+def status(row):
+    """Status text of one compare() row."""
+    return "OK" if row[4] else "TIDAK DIBANDINGKAN" if np.isnan(row[3]) else "BEDA"
 
 
 def main(argv=None):
@@ -74,9 +92,10 @@ def main(argv=None):
     with open(a.ref, encoding="utf-8") as fh:
         ref = json.load(fh)
     rows = compare(ours, ref, a.tol)
-    for name, o, rf, d, ok in rows:
+    for row in rows:
+        name, o, rf, d, _ = row
         print(f"{name:32s} GeoFEM={o:10.4g}  referensi={rf:10.4g}  selisih={d * 100:6.1f} %  "
-              f"{'OK' if ok else 'BEDA'}")
+              f"{status(row)}")
     return 0 if rows and all(r[4] for r in rows) else 1
 
 

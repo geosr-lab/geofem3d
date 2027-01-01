@@ -130,7 +130,8 @@ Untuk membandingkan dengan program lain (komersial maupun *open source*):
    ```bash
    python -m geofem.validation compare hasil_geofem.json referensi.json --tol 0.10
    ```
-   Program mencetak selisih relatif tiap besaran dan status OK/BEDA.
+   Program mencetak selisih relatif tiap besaran dan status OK/BEDA. Acuan yang tidak punya
+   pasangan (misalnya beban di luar kurva hasil) berstatus TIDAK DIBANDINGKAN dan dihitung gagal.
 
 Hal yang wajar menimbulkan perbedaan: jenis dan kerapatan elemen, cara menerapkan fondasi kaku,
 definisi titik kontrol penurunan, perlakuan puncak (apex) Mohr-Coulomb, *tension cut-off*,

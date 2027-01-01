@@ -31,7 +31,7 @@ NAMES = {"footing_settlement_mm": "Penurunan pusat fondasi (mm)",
 
 
 def main(argv=None):
-    from geofem.validation import compare, run_project
+    from geofem.validation import compare, run_project, status
 
     ap = argparse.ArgumentParser(description="Bandingkan hasil GeoFEM 3D dengan PLAXIS 3D")
     ap.add_argument("project", help="berkas proyek GeoFEM (.json)")
@@ -63,10 +63,11 @@ def main(argv=None):
     with open(out / "perbandingan.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(["besaran", "GeoFEM 3D", "PLAXIS 3D", "selisih (%)", "status"])
-        for name, o, rf, d, ok in rows:
-            w.writerow([NAMES.get(name, name), f"{o:.4g}", f"{rf:.4g}", f"{d * 100:.1f}", "OK" if ok else "BEDA"])
+        for row in rows:
+            name, o, rf, d, _ = row
+            w.writerow([NAMES.get(name, name), f"{o:.4g}", f"{rf:.4g}", f"{d * 100:.1f}", status(row)])
     md = ["| Besaran | GeoFEM 3D | PLAXIS 3D | Selisih | Status |", "|---|---:|---:|---:|---|"]
-    md += [f"| {NAMES.get(n, n)} | {o:.4g} | {rf:.4g} | {d * 100:.1f} % | {'OK' if ok else 'BEDA'} |"
+    md += [f"| {NAMES.get(n, n)} | {o:.4g} | {rf:.4g} | {d * 100:.1f} % | {status((n, o, rf, d, ok))} |"
            for n, o, rf, d, ok in rows]
     (out / "perbandingan.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md))

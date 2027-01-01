@@ -96,3 +96,24 @@ def test_validation_compare():
     ours = {"footing_settlement_mm": 10.0, "SF": 1.5, "curve": [[0, 0], [100, 10.0]]}
     rows = compare(ours, {"footing_settlement_mm": 10.5, "SF": 2.0, "curve": [[50, 5.0]]}, tol=0.1)
     assert [r[4] for r in rows] == [True, False, True]
+
+
+def test_compare_melaporkan_acuan_yang_tidak_terbandingkan():
+    from geofem.validation import compare, status
+    kurva = {"curve": [[0, 0], [100, 10.0]]}
+    rows = compare(kurva, {"curve": [[50, 5.0], [150, 30.0]]})
+    assert [r[4] for r in rows] == [True, False]
+    assert [status(r) for r in rows] == ["OK", "TIDAK DIBANDINGKAN"]
+    # besaran atau kurva yang tidak ada di hasil juga harus terlihat
+    assert [r[4] for r in compare({"SF": None}, {"SF": 1.2, "curve": [[50, 5.0]]})] == [False, False]
+    # pembulatan di ujung kurva bukan alasan melewatkan titik
+    assert compare({"curve": [[0, 0], [150 - 1e-10, 9.0]]}, {"curve": [[150, 9.0]]})[0][4]
+
+
+def test_compare_cli_gagal_bila_ada_acuan_terlewat(tmp_path, capsys):
+    import json
+    from geofem.validation import main
+    (tmp_path / "a.json").write_text(json.dumps({"curve": [[0, 0], [100, 10.0]]}))
+    (tmp_path / "b.json").write_text(json.dumps({"curve": [[50, 5.0], [150, 30.0]]}))
+    assert main(["compare", str(tmp_path / "a.json"), str(tmp_path / "b.json")]) == 1
+    assert "TIDAK DIBANDINGKAN" in capsys.readouterr().out
